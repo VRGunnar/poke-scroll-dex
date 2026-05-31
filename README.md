@@ -28,12 +28,14 @@ cd poke-scroll-dex
 
 I would advise to open 2 terminals, split view is always easy. One terminal for your client side, one terminal for your server side.
 Terminal 1:
+
 ```sh
 cd server
 npm install
 ```
 
 Terminal 2:
+
 ```sh
 cd client
 npm install
@@ -42,6 +44,7 @@ npm install
 ### 3. Run the backend server
 
 Terminal 1:
+
 ```sh
 npm run dev
 ```
@@ -51,6 +54,7 @@ The server will start on [http://localhost:4000](http://localhost:4000) by defau
 ### 4. Run the frontend client
 
 Terminal 2:
+
 ```sh
 npm run dev
 ```
@@ -63,6 +67,60 @@ The app will be available at [http://localhost:5173](http://localhost:5173) (or 
 - The server is a Node.js + Express + Apollo GraphQL API in `/server`
 - Code generation for GraphQL types is handled via `npm run codegen` in `/client`
 - Styling uses Tailwind CSS
+
+## Testing
+
+Run tests in separate terminals for backend and frontend:
+
+Backend (`/server`):
+
+```sh
+npm test
+```
+
+Frontend (`/client`):
+
+```sh
+npm run test
+```
+
+Useful validation commands before opening a PR:
+
+Backend (`/server`):
+
+```sh
+npm run build
+npm test
+```
+
+Frontend (`/client`):
+
+```sh
+npm run codegen
+npm run lint
+npm run build
+npm run test
+```
+
+## CI Workflow
+
+This repository now includes a GitHub Actions workflow at `.github/workflows/pr-ci.yml` that runs on pull requests to `main` (and on pushes to `main`).
+
+The workflow:
+
+- Runs client checks on Node 20 and 22:
+  - install
+  - GraphQL code generation
+  - generated file consistency check
+  - lint
+  - build
+  - tests
+- Runs server checks on Node 20 and 22:
+  - install
+  - build
+  - tests
+
+Use this workflow as a required branch protection check so PRs can only merge when all tests and builds pass.
 
 ## Customization
 

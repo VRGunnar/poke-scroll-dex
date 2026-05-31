@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * Returns animation variants for card transitions based on direction.
@@ -44,17 +44,4 @@ export function useCardTransition(direction: number) {
       transition: { duration: 0.32 },
     },
   };
-}
-
-/**
- * Helper to track previous value (for direction detection)
- */
-export function usePrevious<T>(value: T): T | undefined {
-  const ref = useRef<T | undefined>(undefined);
-  const [prev, setPrev] = useState<T | undefined>(undefined);
-  useEffect(() => {
-    setPrev(ref.current);
-    ref.current = value;
-  }, [value]);
-  return prev;
 }
