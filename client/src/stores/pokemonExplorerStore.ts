@@ -1,0 +1,233 @@
+import { type FragmentType } from "../gql";
+import {
+  PokemonByIdDocument,
+  PokemonFieldsFragmentDoc,
+  RandomPokemonDocument,
+} from "../gql/graphql";
+import { apolloClient } from "../lib/apolloClient";
+import { clampPokemonId } from "../components/constants";
+import { create } from "zustand";
+import type { ResultOf } from "@graphql-typed-document-node/core";
+import { persist } from "zustand/middleware";
+
+type PokemonRef = FragmentType<typeof PokemonFieldsFragmentDoc>;
+type PokemonData = ResultOf<typeof PokemonFieldsFragmentDoc>;
+
+type PokemonExplorerState = {
+  historyIds: number[];
+  historyIndex: number;
+  pokemonRef: PokemonRef | null;
+  loading: boolean;
+  errorText: string | null;
+  requestSeq: number;
+  initialized: boolean;
+  initialize: () => Promise<void>;
+  fetchById: (
+    id: number,
+    options?: {
+      mode?: "push" | "history";
+      historyIndex?: number;
+    },
+  ) => Promise<void>;
+  previous: () => Promise<void>;
+  next: () => Promise<void>;
+  random: () => Promise<void>;
+};
+
+function normalizeError(error: unknown) {
+  const message = error instanceof Error ? error.message : "Connection failed";
+  return message.includes("404")
+    ? "Pokemon not found"
+    : "Connection failed - try again";
+}
+
+function pushHistory(
+  previous: Pick<PokemonExplorerState, "historyIds" | "historyIndex">,
+  id: number,
+) {
+  if (previous.historyIds[previous.historyIds.length - 1] === id)
+    return previous;
+
+  const nextIds = [
+    ...previous.historyIds.slice(0, previous.historyIndex + 1),
+    id,
+  ];
+  return {
+    historyIds: nextIds,
+    historyIndex: nextIds.length - 1,
+  };
+}
+
+function appendHistory(
+  previous: Pick<PokemonExplorerState, "historyIds" | "historyIndex">,
+  id: number,
+) {
+  const lastIndex = previous.historyIds.length - 1;
+  if (previous.historyIds[lastIndex] === id) {
+    return {
+      historyIds: previous.historyIds,
+      historyIndex: lastIndex,
+    };
+  }
+
+  const nextIds = [...previous.historyIds, id];
+  return {
+    historyIds: nextIds,
+    historyIndex: nextIds.length - 1,
+  };
+}
+
+function getPokemonId(pokemonRef: PokemonRef) {
+  return (pokemonRef as unknown as PokemonData).id;
+}
+
+export const usePokemonExplorerStore = create<PokemonExplorerState>()(
+  persist(
+    (set, get) => ({
+      historyIds: [],
+      historyIndex: -1,
+      pokemonRef: null,
+      loading: false,
+      errorText: null,
+      requestSeq: 0,
+      initialized: false,
+
+      initialize: async () => {
+        if (get().initialized) return;
+        set({ initialized: true });
+        await get().random();
+      },
+
+      fetchById: async (id, options) => {
+        const mode = options?.mode ?? "push";
+        const nextHistoryIndex = options?.historyIndex;
+        const clampedId = clampPokemonId(id);
+        const sequence = get().requestSeq + 1;
+
+        set({ loading: true, errorText: null, requestSeq: sequence });
+
+        try {
+          const result = await apolloClient.query({
+            query: PokemonByIdDocument,
+            variables: { id: clampedId },
+            fetchPolicy: "cache-first",
+          });
+
+          if (get().requestSeq !== sequence) return;
+
+          const nextPokemonRef = result.data?.pokemon;
+          if (!nextPokemonRef) {
+            set({ errorText: "Pokemon not found", loading: false });
+            return;
+          }
+
+          set({ pokemonRef: nextPokemonRef });
+
+          if (mode === "history" && nextHistoryIndex != null) {
+            set((previous) => {
+              if (
+                nextHistoryIndex < 0 ||
+                nextHistoryIndex >= previous.historyIds.length
+              ) {
+                return previous;
+              }
+              return { historyIndex: nextHistoryIndex };
+            });
+            return;
+          }
+
+          set((previous) =>
+            pushHistory(previous, getPokemonId(nextPokemonRef)),
+          );
+        } catch (error) {
+          if (get().requestSeq !== sequence) return;
+          set({ errorText: normalizeError(error) });
+        } finally {
+          if (get().requestSeq === sequence) set({ loading: false });
+        }
+      },
+
+      previous: async () => {
+        if (get().loading) return;
+
+        const nextHistoryIndex = get().historyIndex - 1;
+        if (nextHistoryIndex < 0) return;
+
+        const targetId = get().historyIds[nextHistoryIndex];
+        if (!targetId) return;
+
+        await get().fetchById(targetId, {
+          mode: "history",
+          historyIndex: nextHistoryIndex,
+        });
+      },
+
+      next: async () => {
+        if (get().loading) return;
+
+        const nextHistoryIndex = get().historyIndex + 1;
+        if (nextHistoryIndex >= get().historyIds.length) return;
+
+        const targetId = get().historyIds[nextHistoryIndex];
+        if (!targetId) return;
+
+
+        await get().fetchById(targetId, {
+          mode: "history",
+          historyIndex: nextHistoryIndex,
+        });
+      },
+
+      random: async () => {
+        if (get().loading) return;
+
+        const sequence = get().requestSeq + 1;
+        set({ loading: true, errorText: null, requestSeq: sequence });
+
+        try {
+          const result = await apolloClient.query({
+            query: RandomPokemonDocument,
+            fetchPolicy: "network-only",
+          });
+
+          if (get().requestSeq !== sequence) return;
+
+          const nextPokemonRef = result.data?.randomPokemon;
+          if (!nextPokemonRef) {
+            set({ errorText: "Pokemon not found", loading: false });
+            return;
+          }
+
+          set({ pokemonRef: nextPokemonRef });
+          set((previous) =>
+            appendHistory(previous, getPokemonId(nextPokemonRef)),
+          );
+        } catch (error) {
+          if (get().requestSeq !== sequence) return;
+          set({ errorText: normalizeError(error) });
+        } finally {
+          if (get().requestSeq === sequence) set({ loading: false });
+        }
+      },
+    }),
+    {
+      name: "pokemon-explorer-store",
+    },
+  ),
+);
+
+export const selectCanGoBack = (state: PokemonExplorerState) =>
+  state.historyIndex > 0;
+
+export const selectCanGoForward = (state: PokemonExplorerState) =>
+  state.historyIndex >= 0 && state.historyIndex < state.historyIds.length - 1;
+
+export const selectIsHistoryActive = (state: PokemonExplorerState) =>
+  state.historyIds.length > 0 &&
+  state.historyIndex < state.historyIds.length - 1;
+
+export const selectHistoryTotal = (state: PokemonExplorerState) =>
+  state.historyIds.length;
+
+export const selectHistoryPosition = (state: PokemonExplorerState) =>
+  state.historyIndex >= 0 ? state.historyIndex + 1 : 0;

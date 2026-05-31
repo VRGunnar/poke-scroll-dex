@@ -12,47 +12,47 @@ import { PokemonMetricsPanel } from "./PokemonMetricsPanel";
 import { PokemonSprite } from "./PokemonSprite";
 import { Button } from "./Button";
 import { Loader } from "./Loader";
-import { useLazyQuery } from "@apollo/client/react";
-import { useFragment, type FragmentType } from "../../gql";
-import {
-  PokemonByIdDocument,
-  PokemonFieldsFragmentDoc,
-} from "../../gql/graphql";
+import { useFragment } from "../../gql";
+import { PokemonFieldsFragmentDoc } from "../../gql/graphql";
 import { PokemonBackgroundCanvas } from "./PokemonBackgroundCanvas";
 import { PokemonStatsGrid } from "./PokemonStatsGrid";
 import { PokemonTypeBadges } from "./PokemonTypeBadges";
 import {
-  clampPokemonId,
   formatPokemonId,
   formatPokemonName,
   getTypePalette,
-  randomPokemonId,
 } from "../constants";
+import {
+  selectCanGoBack,
+  selectCanGoForward,
+  selectHistoryPosition,
+  selectHistoryTotal,
+  selectIsHistoryActive,
+  usePokemonExplorerStore,
+} from "../../stores/pokemonExplorerStore";
 import "./pokemonCard.css";
-
-type HistoryState = {
-  ids: number[];
-  index: number;
-};
 
 export function PokemonCard() {
   // Delayed loader state to avoid flashing for fast loads
   const [showLoader, setShowLoader] = useState(false);
-  const [pokemonRef, setPokemonRef] = useState<FragmentType<
-    typeof PokemonFieldsFragmentDoc
-  > | null>(null);
+  const [audioErrorText, setAudioErrorText] = useState<string | null>(null);
+
+  const pokemonRef = usePokemonExplorerStore((state) => state.pokemonRef);
   const pokemon = useFragment(PokemonFieldsFragmentDoc, pokemonRef);
 
-  const [history, setHistory] = useState<HistoryState>({ ids: [], index: -1 });
-  const [loading, setLoading] = useState(true);
-  const [errorText, setErrorText] = useState<string | null>(null);
+  const loading = usePokemonExplorerStore((state) => state.loading);
+  const errorText = usePokemonExplorerStore((state) => state.errorText);
+  const initialize = usePokemonExplorerStore((state) => state.initialize);
+  const previous = usePokemonExplorerStore((state) => state.previous);
+  const next = usePokemonExplorerStore((state) => state.next);
+  const random = usePokemonExplorerStore((state) => state.random);
+  const canGoBack = usePokemonExplorerStore(selectCanGoBack);
+  const canGoForward = usePokemonExplorerStore(selectCanGoForward);
+  const isHistoryActive = usePokemonExplorerStore(selectIsHistoryActive);
+  const historyTotal = usePokemonExplorerStore(selectHistoryTotal);
+  const historyPosition = usePokemonExplorerStore(selectHistoryPosition);
+
   const [isShiny, setIsShiny] = useState(false);
-
-  const [fetchPokemonById] = useLazyQuery(PokemonByIdDocument, {
-    fetchPolicy: "cache-first",
-  });
-
-  const requestSeqRef = useRef(0);
   const scrollAccumRef = useRef(0);
   const scrollTimeoutRef = useRef<number | null>(null);
   const cryAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -72,109 +72,11 @@ export function PokemonCard() {
     [pokemon?.cryLatest, pokemon?.cryLegacy],
   );
 
-  const isHistoryActive =
-    history.ids.length > 0 && history.index < history.ids.length - 1;
-  const canGoBack = history.index > 0;
-  const canGoForward =
-    history.index >= 0 && history.index < history.ids.length - 1;
-
-  const fetchAndRender = useCallback(
-    async (
-      id: number,
-      mode: "push" | "history" = "push",
-      historyIndex?: number,
-    ) => {
-      const clampedId = clampPokemonId(id);
-      const sequence = requestSeqRef.current + 1;
-      requestSeqRef.current = sequence;
-
-      setLoading(true);
-      setErrorText(null);
-
-      try {
-        const result = await fetchPokemonById({ variables: { id: clampedId } });
-
-        if (requestSeqRef.current !== sequence) {
-          return;
-        }
-
-        const nextRef = result.data?.pokemon;
-        if (!nextRef) {
-          setErrorText("Pokemon not found");
-          setLoading(false);
-          return;
-        }
-
-        setPokemonRef(nextRef);
-        if (mode === "history" && historyIndex != null) {
-          setHistory((previous) => ({ ...previous, index: historyIndex }));
-        } else {
-          setHistory((previous) => {
-            const ids = [...previous.ids, clampedId];
-            return { ids, index: ids.length - 1 };
-          });
-        }
-      } catch (error) {
-        if (requestSeqRef.current !== sequence) {
-          return;
-        }
-
-        const message =
-          error instanceof Error ? error.message : "Connection failed";
-        setErrorText(
-          message.includes("404")
-            ? "Pokemon not found"
-            : "Connection failed - try again",
-        );
-      } finally {
-        if (requestSeqRef.current === sequence) {
-          setLoading(false);
-        }
-      }
-    },
-    [fetchPokemonById],
-  );
-
-  const navigateHistory = useCallback(
-    async (direction: -1 | 1) => {
-      const nextIndex = history.index + direction;
-      if (nextIndex < 0 || nextIndex >= history.ids.length) {
-        return;
-      }
-
-      const targetId = history.ids[nextIndex];
-      await fetchAndRender(targetId, "history", nextIndex);
-    },
-    [fetchAndRender, history.ids, history.index],
-  );
-
-  const goPrevious = useCallback(async () => {
-    if (loading) return;
-
-    if (history.index > 0) {
-      await navigateHistory(-1);
-    }
-  }, [history.index, loading, navigateHistory]);
-
-  const goNext = useCallback(async () => {
-    if (loading) return;
-
-    if (history.index < history.ids.length - 1) {
-      await navigateHistory(1);
-    }
-  }, [history.ids.length, history.index, loading, navigateHistory]);
-
-  const goRandom = useCallback(async () => {
-    if (loading) return;
-    await fetchAndRender(randomPokemonId());
-  }, [fetchAndRender, loading]);
-
   // Show loader with delay to avoid flash
   useEffect(() => {
     let loaderTimeout: number | null = null;
-    if (loading) {
+    if (loading)
       loaderTimeout = window.setTimeout(() => setShowLoader(true), 150);
-    }
     return () => {
       if (loaderTimeout != null) window.clearTimeout(loaderTimeout);
       setShowLoader(false);
@@ -182,14 +84,8 @@ export function PokemonCard() {
   }, [loading]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void fetchAndRender(randomPokemonId());
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [fetchAndRender]);
+    void initialize();
+  }, [initialize]);
 
   useEffect(() => {
     return () => {
@@ -202,9 +98,7 @@ export function PokemonCard() {
   }, []);
 
   const playCry = useCallback(() => {
-    if (!cryUrl || loading) {
-      return;
-    }
+    if (!cryUrl || loading) return;
 
     // Always create a new Audio instance to avoid React mutation warnings
     const newAudio = new Audio(cryUrl);
@@ -213,43 +107,56 @@ export function PokemonCard() {
     cryAudioRef.current?.pause();
     cryAudioRef.current = newAudio;
     void newAudio.play().catch(() => {
-      setErrorText(
-        (previous) =>
-          previous ?? "Audio playback blocked - click again to retry",
-      );
+      setAudioErrorText("Audio playback blocked - click again to retry");
     });
   }, [cryUrl, loading]);
+
+  const goPrevious = useCallback(() => {
+    setAudioErrorText(null);
+    void previous();
+  }, [previous]);
+
+  const goNext = useCallback(() => {
+    setAudioErrorText(null);
+    void next();
+  }, [next]);
+
+  const goRandom = useCallback(() => {
+    setAudioErrorText(null);
+    void random();
+  }, [random]);
 
   const onWheel: WheelEventHandler<HTMLElement> = useCallback(
     (event) => {
       event.preventDefault();
 
       scrollAccumRef.current += event.deltaY;
-      if (scrollTimeoutRef.current != null) {
+      if (scrollTimeoutRef.current != null)
         window.clearTimeout(scrollTimeoutRef.current);
-      }
 
       scrollTimeoutRef.current = window.setTimeout(() => {
         const delta = scrollAccumRef.current;
         scrollAccumRef.current = 0;
 
-        if (Math.abs(delta) <= 30 || loading) {
+        if (Math.abs(delta) <= 30 || loading) return;
+
+        // Scroll up should rewind history whenever possible.
+        if (delta < 0 && canGoBack) {
+          goPrevious();
           return;
         }
 
-        if (isHistoryActive) {
-          if (delta > 0) {
-            void goNext();
-          } else {
-            void goPrevious();
-          }
+        // Scroll down should move forward in history whenever possible.
+        if (delta > 0 && canGoForward) {
+          goNext();
           return;
         }
 
-        void goRandom();
+        // Only fetch random when at the latest item and scrolling down.
+        if (delta > 0) goRandom();
       }, 80);
     },
-    [goNext, goPrevious, goRandom, isHistoryActive, loading],
+    [canGoBack, canGoForward, goNext, goPrevious, goRandom, loading],
   );
 
   return (
@@ -358,15 +265,15 @@ export function PokemonCard() {
           </>
         )}
 
-        {errorText && (
+        {(errorText ?? audioErrorText) && (
           <p className="explorer-orbitron text-[#ff6b6b] text-xs tracking-[0.15em] text-center mt-3 z-10">
-            {`WARNING: ${errorText}`}
+            {`WARNING: ${errorText ?? audioErrorText}`}
           </p>
         )}
 
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mt-3 sm:mt-5 relative z-10 px-2 pb-1 sm:pb-2">
           <Button
-            onClick={() => void goPrevious()}
+            onClick={goPrevious}
             ariaLabel="Load previous pokemon"
             disabled={!canGoBack || loading}
             className="px-3.5 sm:px-4 py-2"
@@ -374,7 +281,7 @@ export function PokemonCard() {
             PREV
           </Button>
           <Button
-            onClick={() => void goRandom()}
+            onClick={goRandom}
             ariaLabel="Load random pokemon"
             disabled={loading}
             className="px-3.5 sm:px-4 py-2"
@@ -382,7 +289,7 @@ export function PokemonCard() {
             RANDOM
           </Button>
           <Button
-            onClick={() => void goNext()}
+            onClick={goNext}
             ariaLabel="Load next pokemon"
             disabled={!canGoForward || loading}
             className="px-3.5 sm:px-4 py-2"
@@ -396,9 +303,9 @@ export function PokemonCard() {
           SCROLL
         </div>
         <div className="explorer-orbitron absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 sm:left-5 sm:translate-x-0 block text-[9px] sm:text-[10px] text-white/35 sm:text-white/25 tracking-[0.18em] sm:tracking-[0.2em] z-20">
-          {history.ids.length === 0
+          {historyTotal === 0
             ? "History: -"
-            : `History: ${history.index + 1} / ${history.ids.length}`}
+            : `History: ${historyPosition} / ${historyTotal}`}
         </div>
       </article>
     </section>
