@@ -1,7 +1,6 @@
 export const MAX_POKEMON_ID = 1025;
 export const MIN_POKEMON_ID = 1;
-export const INITIAL_RANDOM_MAX_ID = 151;
-export const MAX_STAT_VALUE = 255;
+export const MAX_STAT_VALUE = 255; // Acceptable for base stats
 
 export const STAT_ORDER = [
   { key: "hp", label: "HP" },
@@ -48,10 +47,6 @@ export function formatPokemonName(name: string) {
 
 export function formatPokemonId(id: number) {
   return `#${String(id).padStart(3, "0")}`;
-}
-
-export function randomPokemonId(max = INITIAL_RANDOM_MAX_ID) {
-  return Math.floor(Math.random() * max) + MIN_POKEMON_ID;
 }
 
 export function clampPokemonId(id: number) {
