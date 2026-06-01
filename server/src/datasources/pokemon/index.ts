@@ -5,12 +5,20 @@ import { redis } from "../../lib/redis";
 const DEFAULT_POKEAPI_BASE_URL = "https://pokeapi.co/api/v2/";
 const DEFAULT_POKEMON_CACHE_TTL = 60 * 60 * 24 * 7; // 7 days
 const DEFAULT_COUNT_CACHE_TTL = 60 * 60 * 24 * 7; // 7 days
+const DEFAULT_INDEX_CACHE_TTL = 60 * 60 * 24 * 7; // 7 days
+const DEFAULT_POKEMON_INDEX_LIMIT = 2000;
 
 const pokemonCacheTtl = Number(
   process.env.POKEMON_CACHE_TTL_SECONDS ?? DEFAULT_POKEMON_CACHE_TTL,
 );
 const pokemonCountCacheTtl = Number(
   process.env.POKEMON_COUNT_CACHE_TTL_SECONDS ?? DEFAULT_COUNT_CACHE_TTL,
+);
+const pokemonIndexCacheTtl = Number(
+  process.env.POKEMON_INDEX_CACHE_TTL_SECONDS ?? DEFAULT_INDEX_CACHE_TTL,
+);
+const pokemonIndexLimit = Number(
+  process.env.POKEMON_INDEX_LIMIT ?? DEFAULT_POKEMON_INDEX_LIMIT,
 );
 
 async function getFromCache<T>(key: string): Promise<T | null> {
@@ -85,6 +93,19 @@ export type Pokemon = {
   };
 };
 
+type PokemonListItem = {
+  name: string;
+  url: string;
+};
+
+function getPokemonIdFromUrl(url: string): number | null {
+  const match = /\/pokemon\/(\d+)\/?$/i.exec(url);
+  if (!match) return null;
+
+  const parsed = Number(match[1]);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 export class PokemonDataSource extends RESTDataSource {
   override readonly baseURL =
     process.env.POKEAPI_BASE_URL ?? DEFAULT_POKEAPI_BASE_URL;
@@ -104,9 +125,35 @@ export class PokemonDataSource extends RESTDataSource {
   }
 
   public async getRandomPokemon() {
-    const count = await this.getPokemonCount();
-    const randomId = Math.floor(Math.random() * count.max) + count.min;
+    const pokemonIds = await this.getPokemonIdsIndex();
+    const randomIndex = Math.floor(Math.random() * pokemonIds.length);
+    const randomId = pokemonIds[randomIndex];
     return this.getPokemon(randomId);
+  }
+
+  public async getPokemonIdsIndex(): Promise<number[]> {
+    const cacheKey = `pokemon:index:ids:limit:${pokemonIndexLimit}`;
+    const cached = await getFromCache<number[]>(cacheKey);
+    if (cached && cached.length > 0) return cached;
+
+    try {
+      const data = await this.get<{ results: PokemonListItem[] }>(
+        `pokemon?limit=${pokemonIndexLimit}`,
+      );
+
+      const ids = data.results
+        .map((item) => getPokemonIdFromUrl(item.url))
+        .filter((id): id is number => id != null);
+
+      if (ids.length === 0) {
+        throw new Error("PokeAPI returned an empty Pokemon index.");
+      }
+
+      await setInCache(cacheKey, ids, pokemonIndexCacheTtl);
+      return ids;
+    } catch (error) {
+      handleError(error);
+    }
   }
 
   public async getPokemonCount(): Promise<{ min: number; max: number }> {
