@@ -49,8 +49,12 @@ export function formatPokemonId(id: number) {
   return `#${String(id).padStart(3, "0")}`;
 }
 
-export function clampPokemonId(id: number) {
-  return Math.min(MAX_POKEMON_ID, Math.max(MIN_POKEMON_ID, id));
+export function clampPokemonId(
+  id: number,
+  min: number = MIN_POKEMON_ID,
+  max: number = MAX_POKEMON_ID,
+) {
+  return Math.min(max, Math.max(min, id));
 }
 
 export function statWidth(value: number) {

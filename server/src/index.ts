@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 
@@ -8,6 +9,12 @@ import { ApolloServerPluginCacheControl } from "@apollo/server/plugin/cacheContr
 import { PokemonDataSource } from "./datasources/pokemon";
 
 async function startServer() {
+  const port = Number(process.env.PORT ?? "4000");
+  const rawGraphqlPath = process.env.GRAPHQL_PATH ?? "/graphql";
+  const graphqlPath = rawGraphqlPath.startsWith("/")
+    ? rawGraphqlPath
+    : `/${rawGraphqlPath}`;
+
   const app = express();
 
   app.use(cors());
@@ -23,7 +30,7 @@ async function startServer() {
   await server.start();
 
   app.use(
-    "/graphql",
+    graphqlPath,
     cors<cors.CorsRequest>(),
     express.json({ limit: "50mb" }),
     expressMiddleware(server, {
@@ -38,8 +45,8 @@ async function startServer() {
     }),
   );
 
-  app.listen(4000, () => {
-    console.log("Server running on http://localhost:4000/graphql");
+  app.listen(port, () => {
+    console.log(`Server running on http://localhost:${port}${graphqlPath}`);
   });
 }
 
