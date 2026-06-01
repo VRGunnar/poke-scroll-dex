@@ -1,6 +1,6 @@
 import { ApolloServer } from "@apollo/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import resolvers from "./pokemon.resolvers";
+import resolvers from "../pokemon.resolvers";
 
 const typeDefs = `
   type Pokemon {

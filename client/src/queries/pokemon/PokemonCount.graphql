@@ -1,0 +1,6 @@
+query PokemonCount {
+  pokemonCount {
+    min
+    max
+  }
+}

@@ -9,6 +9,8 @@ const resolvers = {
       { id }: { id: number },
       { dataSources }: ApolloContext,
     ) => await dataSources.pokemon.getPokemon(id),
+    pokemonCount: async (_: any, __: any, { dataSources }: ApolloContext) =>
+      await dataSources.pokemon.getPokemonCount(),
   },
 
   Pokemon: {

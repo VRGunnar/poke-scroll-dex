@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PokemonDataSource } from "./pokemon";
+import { PokemonDataSource } from "./";
 
 describe("PokemonDataSource", () => {
   beforeEach(() => {

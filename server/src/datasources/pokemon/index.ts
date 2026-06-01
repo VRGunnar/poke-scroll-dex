@@ -1,0 +1,126 @@
+import { RESTDataSource } from "@apollo/datasource-rest";
+import { handleError } from "../../helpers";
+import { redis } from "../../lib/redis";
+
+const DEFAULT_POKEAPI_BASE_URL = "https://pokeapi.co/api/v2/";
+const DEFAULT_POKEMON_CACHE_TTL = 60 * 60 * 24 * 7; // 7 days
+const DEFAULT_COUNT_CACHE_TTL = 60 * 60 * 24 * 7; // 7 days
+
+const pokemonCacheTtl = Number(
+  process.env.POKEMON_CACHE_TTL_SECONDS ?? DEFAULT_POKEMON_CACHE_TTL,
+);
+const pokemonCountCacheTtl = Number(
+  process.env.POKEMON_COUNT_CACHE_TTL_SECONDS ?? DEFAULT_COUNT_CACHE_TTL,
+);
+
+async function getFromCache<T>(key: string): Promise<T | null> {
+  if (!redis) return null;
+  try {
+    const cached = await redis.get(key);
+    console.log("CACHE HIT: ", key, cached ? "HIT" : "MISS");
+    return cached ? (JSON.parse(cached) as T) : null;
+  } catch (error) {
+    console.error(`[Cache] Failed to get key "${key}":`, error);
+    return null;
+  }
+}
+
+async function setInCache(
+  key: string,
+  value: unknown,
+  ttl: number,
+): Promise<void> {
+  if (!redis) return;
+  try {
+    await redis.set(key, JSON.stringify(value), "EX", ttl);
+    console.log("CACHE SET: ", key, "saved to cache");
+  } catch (error) {
+    console.error(`[Cache] Failed to set key "${key}":`, error);
+    // Cache write failures are non-fatal
+  }
+}
+
+export type Pokemon = {
+  id: number;
+  name: string;
+  height: number;
+  weight: number;
+  base_experience: number;
+  order: number;
+  is_default: boolean;
+  abilities: {
+    ability: { name: string; url: string };
+    is_hidden: boolean;
+    slot: number;
+  }[];
+  types: {
+    slot: number;
+    type: { name: string; url: string };
+  }[];
+  stats: {
+    base_stat: number;
+    effort: number;
+    stat: { name: string; url: string };
+  }[];
+  cries?: {
+    latest?: string;
+    legacy?: string;
+  };
+  species: {
+    name: string;
+    url: string;
+  };
+  sprites: {
+    front_default?: string;
+    front_shiny?: string;
+    other?: {
+      "official-artwork"?: { front_default?: string; front_shiny?: string };
+      showdown?: {
+        front_default?: string;
+        front_shiny?: string;
+        back_default?: string;
+        back_shiny?: string;
+      };
+    };
+  };
+};
+
+export class PokemonDataSource extends RESTDataSource {
+  override readonly baseURL =
+    process.env.POKEAPI_BASE_URL ?? DEFAULT_POKEAPI_BASE_URL;
+
+  public async getPokemon(id: number) {
+    try {
+      const cacheKey = `pokemon:id:${id}`;
+      const cached = await getFromCache<Pokemon>(cacheKey);
+      if (cached) return cached;
+
+      const data = await this.get<Pokemon>(`pokemon/${id}`);
+      await setInCache(cacheKey, data, pokemonCacheTtl);
+      return data;
+    } catch (error) {
+      handleError(error);
+    }
+  }
+
+  public async getRandomPokemon() {
+    const count = await this.getPokemonCount();
+    const randomId = Math.floor(Math.random() * count.max) + count.min;
+    return this.getPokemon(randomId);
+  }
+
+  public async getPokemonCount(): Promise<{ min: number; max: number }> {
+    const cacheKey = "pokemon:count";
+    const cached = await getFromCache<{ min: number; max: number }>(cacheKey);
+    if (cached) return cached;
+
+    try {
+      const data = await this.get<{ count: number }>("pokemon?limit=1");
+      const result = { min: 1, max: data.count };
+      await setInCache(cacheKey, result, pokemonCountCacheTtl);
+      return result;
+    } catch (error) {
+      handleError(error);
+    }
+  }
+}
