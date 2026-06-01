@@ -32,8 +32,11 @@ server/
   src/
     datasources/         # RESTDataSource for PokeAPI
     helpers/             # Utility functions
-    schema/              # GraphQL schema and resolvers
+    lib/                 # library setups (such as Redis)
+    modules/             # GraphQL schema's and resolvers
     types/               # TypeScript type definitions
+    schema.graphql       # Base GraphQL Types
+    index.ts             # Apollo Server setup
   package.json           # Project metadata and scripts
   tsconfig.json          # TypeScript configuration
   vitest.config.ts       # Vitest test configuration
@@ -41,13 +44,18 @@ server/
 
 ## GraphQL API
 
-- Main schema: `src/schema/schema.graphql`
-- Additional types: `src/schema/pokemon/pokemon.graphql`
-- Resolvers: `src/schema/pokemon/pokemon.resolvers.ts`
+- Main schema: `src/schema.graphql`
+- Additional types: `src/modules/pokemon/pokemon.graphql`
+- Resolvers: `src/modules/pokemon/pokemon.resolvers.ts`
 
 ## CI/CD
 
 - PRs are gated by a GitHub Actions workflow that runs lint, build, and all tests on Node 20 and 22.
+- Redis is intentionally not required for the default PR test job.
+
+## Redis Note
+
+The repository intentionally includes a shared Redis URL for this assignment. That is only acceptable here because the Redis instance is dedicated to the assignment and meant to be public for evaluation. In a normal project, move it to secrets or a private environment file.
 
 ## Contributing
 

@@ -38,6 +38,7 @@ type PokemonExplorerState = {
   previous: () => Promise<void>;
   next: () => Promise<void>;
   random: () => Promise<void>;
+  resetHistory: () => void;
 };
 
 function normalizeError(error: unknown) {
@@ -230,6 +231,17 @@ export const usePokemonExplorerStore = create<PokemonExplorerState>()(
           if (get().requestSeq === sequence) set({ loading: false });
         }
       },
+
+      resetHistory: () => {
+        const currentPokemon = get().pokemonRef;
+        if (!currentPokemon) {
+          set({ historyIds: [], historyIndex: -1 });
+          return;
+        }
+
+        const currentId = getPokemonId(currentPokemon);
+        set({ historyIds: [currentId], historyIndex: 0 });
+      },
     }),
     {
       name: "pokemon-explorer-store",
@@ -252,3 +264,6 @@ export const selectHistoryTotal = (state: PokemonExplorerState) =>
 
 export const selectHistoryPosition = (state: PokemonExplorerState) =>
   state.historyIndex >= 0 ? state.historyIndex + 1 : 0;
+
+export const selectCanResetHistory = (state: PokemonExplorerState) =>
+  state.historyIds.length > 1;

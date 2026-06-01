@@ -1,82 +1,85 @@
 name: PR CI
 
 on:
-    pull_request:
-        types: [opened, synchronize, reopened, ready_for_review]
-        branches: [master]
-    push:
-        branches: [master]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [master]
+  push:
+    branches: [master]
 
 concurrency:
-    group: pr-ci-${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: true
+  group: pr-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-    client:
-        name: Client (Node ${{ matrix.node }})
-        runs-on: ubuntu-latest
-        strategy:
-            fail-fast: false
-            matrix:
-                node: [20, 22]
-        defaults:
-            run:
-                working-directory: client
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v4
+  client:
+    name: Client (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-            - name: Setup Node
-              uses: actions/setup-node@v4
-              with:
-                  node-version: ${{ matrix.node }}
-                  cache: npm
-                  cache-dependency-path: client/package-lock.json
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: client/package-lock.json
 
-            - name: Install dependencies
-              run: npm ci
+      - name: Install dependencies
+        run: npm ci
 
-            - name: Generate GraphQL artifacts
-              run: npm run codegen
+      - name: Generate GraphQL artifacts
+        run: npm run codegen
 
-            - name: Verify generated files are committed
-              run: git diff --exit-code -- src/gql
+      - name: Verify generated files are committed
+        run: git diff --exit-code -- src/gql
 
-            - name: Lint
-              run: npm run lint
+      - name: Lint
+        run: npm run lint
 
-            - name: Build
-              run: npm run build
+      - name: Build
+        run: npm run build
 
-            - name: Run tests
-              run: npm run test
+      - name: Run tests
+        run: npm run test
 
-    server:
-        name: Server (Node ${{ matrix.node }})
-        runs-on: ubuntu-latest
-        strategy:
-            fail-fast: false
-            matrix:
-                node: [20, 22]
-        defaults:
-            run:
-                working-directory: server
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v4
+  server:
+    name: Server (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-            - name: Setup Node
-              uses: actions/setup-node@v4
-              with:
-                  node-version: ${{ matrix.node }}
-                  cache: npm
-                  cache-dependency-path: server/package-lock.json
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
 
-            - name: Install dependencies
-              run: npm ci
+      - name: Install dependencies
+        run: npm ci
 
-            - name: Build
-              run: npm run build
+      - name: Lint
+        run: npm run lint
 
-            - name: Run tests
-              run: npm test
+      - name: Build
+        run: npm run build
+
+      - name: Run tests
+        run: npm test

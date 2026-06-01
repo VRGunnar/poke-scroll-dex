@@ -13,6 +13,7 @@ import {
   usePokemonExplorerStore,
   selectCanGoBack,
   selectCanGoForward,
+  selectCanResetHistory,
   selectHistoryPosition,
   selectHistoryTotal,
   selectIsHistoryActive,
@@ -195,7 +196,21 @@ describe("pokemonExplorerStore", () => {
     expect(selectCanGoBack(state)).toBe(true);
     expect(selectCanGoForward(state)).toBe(true);
     expect(selectIsHistoryActive(state)).toBe(true);
+    expect(selectCanResetHistory(state)).toBe(true);
     expect(selectHistoryTotal(state)).toBe(3);
     expect(selectHistoryPosition(state)).toBe(2);
+  });
+
+  it("resets history to the current pokemon", () => {
+    usePokemonExplorerStore.setState({
+      historyIds: [4, 7, 25],
+      historyIndex: 2,
+      pokemonRef: pokemonRef(25),
+    });
+
+    usePokemonExplorerStore.getState().resetHistory();
+
+    expect(usePokemonExplorerStore.getState().historyIds).toEqual([25]);
+    expect(usePokemonExplorerStore.getState().historyIndex).toBe(0);
   });
 });
