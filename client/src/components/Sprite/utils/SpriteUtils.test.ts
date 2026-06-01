@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPokemonSprite, isGifSprite } from "./pokemonSpriteUtils";
+import { getPokemonSprite, isGifSprite } from "./";
 
 describe("pokemonSpriteUtils", () => {
   it("detects gif sprites case-insensitively", () => {

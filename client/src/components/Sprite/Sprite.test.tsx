@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { PokemonSprite } from "./PokemonSprite";
+import { PokemonSprite } from "./";
 
 describe("PokemonSprite", () => {
   it("renders image with alt text when sprite exists", () => {

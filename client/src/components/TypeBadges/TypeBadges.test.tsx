@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { PokemonTypeBadges } from "./PokemonTypeBadges";
+import { PokemonTypeBadges } from "./";
 
 describe("PokemonTypeBadges", () => {
   it("renders uppercase type labels", () => {

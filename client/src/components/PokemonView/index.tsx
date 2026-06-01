@@ -8,16 +8,16 @@ import {
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCardTransition } from "./cardAnimationUtils";
-import { getPokemonSprite } from "./pokemonSpriteUtils";
-import { PokemonMetricsPanel } from "./PokemonMetricsPanel";
-import { PokemonSprite } from "./PokemonSprite";
-import { Button } from "./Button";
-import { Loader } from "./Loader";
+import { getPokemonSprite } from "../Sprite/utils";
+import { PokemonMetricsPanel } from "../MetricsPanel";
+import { PokemonSprite } from "../Sprite";
+import { Button } from "../Button";
+import { Loader } from "../Loader";
 import { useFragment } from "../../gql";
 import { PokemonFieldsFragmentDoc } from "../../gql/graphql";
-import { PokemonBackgroundCanvas } from "./PokemonBackgroundCanvas";
-import { PokemonStatsGrid } from "./PokemonStatsGrid";
-import { PokemonTypeBadges } from "./PokemonTypeBadges";
+import { PokemonBackgroundCanvas } from "../BackgroundCanvas";
+import { PokemonStatsGrid } from "../StatsGrid";
+import { PokemonTypeBadges } from "../TypeBadges";
 import {
   formatPokemonId,
   formatPokemonName,
@@ -31,9 +31,9 @@ import {
   selectIsHistoryActive,
   usePokemonExplorerStore,
 } from "../../stores/pokemonExplorerStore";
-import "./pokemonCard.css";
+import "./pokemonView.css";
 
-export function PokemonCard() {
+export function PokemonView() {
   // Delayed loader state to avoid flashing for fast loads
   const [showLoader, setShowLoader] = useState(false);
   const [audioErrorText, setAudioErrorText] = useState<string | null>(null);
