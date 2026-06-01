@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import resolvers from "./pokemon.resolvers";
+import resolvers from "../pokemon.resolvers";
 
 describe("pokemon resolvers", () => {
   it("delegates query resolvers to datasource", async () => {

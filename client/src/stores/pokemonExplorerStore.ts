@@ -1,11 +1,16 @@
 import { type FragmentType } from "../gql";
 import {
   PokemonByIdDocument,
+  PokemonCountDocument,
   PokemonFieldsFragmentDoc,
   RandomPokemonDocument,
 } from "../gql/graphql";
 import { apolloClient } from "../lib/apolloClient";
-import { clampPokemonId } from "../components/constants";
+import {
+  MAX_POKEMON_ID,
+  MIN_POKEMON_ID,
+  clampPokemonId,
+} from "../components/constants";
 import { create } from "zustand";
 import type { ResultOf } from "@graphql-typed-document-node/core";
 import { persist } from "zustand/middleware";
@@ -21,6 +26,7 @@ type PokemonExplorerState = {
   errorText: string | null;
   requestSeq: number;
   initialized: boolean;
+  pokemonRange: { min: number; max: number };
   initialize: () => Promise<void>;
   fetchById: (
     id: number,
@@ -91,17 +97,33 @@ export const usePokemonExplorerStore = create<PokemonExplorerState>()(
       errorText: null,
       requestSeq: 0,
       initialized: false,
+      pokemonRange: { min: MIN_POKEMON_ID, max: MAX_POKEMON_ID },
 
       initialize: async () => {
         if (get().initialized) return;
         set({ initialized: true });
+
+        try {
+          const countResult = await apolloClient.query({
+            query: PokemonCountDocument,
+            fetchPolicy: "cache-first",
+          });
+          const range = countResult.data?.pokemonCount;
+          if (range) {
+            set({ pokemonRange: { min: range.min, max: range.max } });
+          }
+        } catch {
+          // Fall back to hardcoded constants if the query fails
+        }
+
         await get().random();
       },
 
       fetchById: async (id, options) => {
         const mode = options?.mode ?? "push";
         const nextHistoryIndex = options?.historyIndex;
-        const clampedId = clampPokemonId(id);
+        const { min, max } = get().pokemonRange;
+        const clampedId = clampPokemonId(id, min, max);
         const sequence = get().requestSeq + 1;
 
         set({ loading: true, errorText: null, requestSeq: sequence });
@@ -170,7 +192,6 @@ export const usePokemonExplorerStore = create<PokemonExplorerState>()(
 
         const targetId = get().historyIds[nextHistoryIndex];
         if (!targetId) return;
-
 
         await get().fetchById(targetId, {
           mode: "history",

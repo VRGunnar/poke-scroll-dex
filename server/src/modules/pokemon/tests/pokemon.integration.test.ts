@@ -1,8 +1,13 @@
 import { ApolloServer } from "@apollo/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import resolvers from "./pokemon.resolvers";
+import resolvers from "../pokemon.resolvers";
 
 const typeDefs = `
+  type PokemonCount {
+    min: Int!
+    max: Int!
+  }
+
   type Pokemon {
     id: Int!
     name: String!
@@ -30,6 +35,7 @@ const typeDefs = `
   type Query {
     randomPokemon: Pokemon!
     pokemon(id: Int!): Pokemon
+    pokemonCount: PokemonCount!
   }
 `;
 
@@ -38,6 +44,7 @@ type TestContext = {
     pokemon: {
       getRandomPokemon: ReturnType<typeof vi.fn>;
       getPokemon: ReturnType<typeof vi.fn>;
+      getPokemonCount: ReturnType<typeof vi.fn>;
     };
   };
 };
@@ -51,6 +58,7 @@ beforeEach(async () => {
       pokemon: {
         getRandomPokemon: vi.fn(),
         getPokemon: vi.fn(),
+        getPokemonCount: vi.fn(),
       },
     },
   };

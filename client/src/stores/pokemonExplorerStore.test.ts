@@ -8,6 +8,7 @@ vi.mock("../lib/apolloClient", () => ({
 }));
 
 import { apolloClient } from "../lib/apolloClient";
+import { PokemonCountDocument, RandomPokemonDocument } from "../gql/graphql";
 import {
   usePokemonExplorerStore,
   selectCanGoBack,
@@ -59,14 +60,32 @@ describe("pokemonExplorerStore", () => {
   });
 
   it("initializes once and calls random only the first time", async () => {
-    queryMock.mockResolvedValue({
-      data: { randomPokemon: pokemonRef(25) },
-    } as any);
+    queryMock
+      .mockResolvedValueOnce({
+        data: { pokemonCount: { min: 1, max: 1025 } },
+      } as any)
+      .mockResolvedValueOnce({
+        data: { randomPokemon: pokemonRef(25) },
+      } as any);
 
     await usePokemonExplorerStore.getState().initialize();
     await usePokemonExplorerStore.getState().initialize();
 
-    expect(queryMock).toHaveBeenCalledTimes(1);
+    expect(queryMock).toHaveBeenCalledTimes(2);
+    expect(queryMock).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        query: PokemonCountDocument,
+        fetchPolicy: "cache-first",
+      }),
+    );
+    expect(queryMock).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        query: RandomPokemonDocument,
+        fetchPolicy: "network-only",
+      }),
+    );
     expect(usePokemonExplorerStore.getState().initialized).toBe(true);
   });
 

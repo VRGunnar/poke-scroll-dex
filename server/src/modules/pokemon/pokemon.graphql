@@ -1,3 +1,8 @@
+type PokemonCount {
+  min: Int!
+  max: Int!
+}
+
 type Pokemon {
   id: Int!
   name: String!
@@ -25,4 +30,5 @@ type PokemonStat {
 type Query {
   randomPokemon: Pokemon!
   pokemon(id: Int!): Pokemon
+  pokemonCount: PokemonCount!
 }
