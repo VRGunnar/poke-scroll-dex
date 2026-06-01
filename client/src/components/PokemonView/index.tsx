@@ -8,16 +8,16 @@ import {
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCardTransition } from "./cardAnimationUtils";
-import { getPokemonSprite } from "./pokemonSpriteUtils";
-import { PokemonMetricsPanel } from "./PokemonMetricsPanel";
-import { PokemonSprite } from "./PokemonSprite";
-import { Button } from "./Button";
-import { Loader } from "./Loader";
+import { getPokemonSprite } from "../Sprite/utils";
+import { PokemonMetricsPanel } from "../MetricsPanel";
+import { PokemonSprite } from "../Sprite";
+import { Button } from "../Button";
+import { Loader } from "../Loader";
 import { useFragment } from "../../gql";
 import { PokemonFieldsFragmentDoc } from "../../gql/graphql";
-import { PokemonBackgroundCanvas } from "./PokemonBackgroundCanvas";
-import { PokemonStatsGrid } from "./PokemonStatsGrid";
-import { PokemonTypeBadges } from "./PokemonTypeBadges";
+import { PokemonBackgroundCanvas } from "../BackgroundCanvas";
+import { PokemonStatsGrid } from "../StatsGrid";
+import { PokemonTypeBadges } from "../TypeBadges";
 import {
   formatPokemonId,
   formatPokemonName,
@@ -26,14 +26,17 @@ import {
 import {
   selectCanGoBack,
   selectCanGoForward,
+  selectCanResetHistory,
   selectHistoryPosition,
   selectHistoryTotal,
   selectIsHistoryActive,
   usePokemonExplorerStore,
 } from "../../stores/pokemonExplorerStore";
-import "./pokemonCard.css";
+import "./pokemonView.css";
 
-export function PokemonCard() {
+const LOADER_DELAY_MS = 300;
+
+export function PokemonView() {
   // Delayed loader state to avoid flashing for fast loads
   const [showLoader, setShowLoader] = useState(false);
   const [audioErrorText, setAudioErrorText] = useState<string | null>(null);
@@ -52,8 +55,10 @@ export function PokemonCard() {
   const previous = usePokemonExplorerStore((state) => state.previous);
   const next = usePokemonExplorerStore((state) => state.next);
   const random = usePokemonExplorerStore((state) => state.random);
+  const resetHistory = usePokemonExplorerStore((state) => state.resetHistory);
   const canGoBack = usePokemonExplorerStore(selectCanGoBack);
   const canGoForward = usePokemonExplorerStore(selectCanGoForward);
+  const canResetHistory = usePokemonExplorerStore(selectCanResetHistory);
   const isHistoryActive = usePokemonExplorerStore(selectIsHistoryActive);
   const historyTotal = usePokemonExplorerStore(selectHistoryTotal);
   const historyPosition = usePokemonExplorerStore(selectHistoryPosition);
@@ -63,6 +68,7 @@ export function PokemonCard() {
   const scrollTimeoutRef = useRef<number | null>(null);
   const cryAudioRef = useRef<HTMLAudioElement | null>(null);
   const explorerRootRef = useRef<HTMLElement | null>(null);
+  const statsTimeoutRef = useRef<number | null>(null);
 
   // Track navigation intent for animation direction
   // -1: previous (up), 1: next (down), 0: random/neutral
@@ -88,7 +94,10 @@ export function PokemonCard() {
   useEffect(() => {
     let loaderTimeout: number | null = null;
     if (loading)
-      loaderTimeout = window.setTimeout(() => setShowLoader(true), 150);
+      loaderTimeout = window.setTimeout(
+        () => setShowLoader(true),
+        LOADER_DELAY_MS,
+      );
     return () => {
       if (loaderTimeout != null) window.clearTimeout(loaderTimeout);
       setShowLoader(false);
@@ -103,6 +112,8 @@ export function PokemonCard() {
     return () => {
       if (scrollTimeoutRef.current != null)
         window.clearTimeout(scrollTimeoutRef.current);
+      if (statsTimeoutRef.current != null)
+        window.clearTimeout(statsTimeoutRef.current);
       // Only pause audio, do not set ref to null (React 18+ restriction)
       cryAudioRef.current?.pause();
     };
@@ -139,6 +150,11 @@ export function PokemonCard() {
     setNavDirection(1);
     void random();
   }, [random]);
+
+  const clearHistory = useCallback(() => {
+    setAudioErrorText(null);
+    resetHistory();
+  }, [resetHistory]);
 
   // Attach wheel event manually to allow preventDefault
   useEffect(() => {
@@ -209,7 +225,12 @@ export function PokemonCard() {
               onAnimationStart={() => {
                 // Stagger: update stats halfway through the card animation (0.54s / 2)
                 if (pokemon?.stats) {
-                  setTimeout(() => setDisplayedStats(pokemon.stats), 270);
+                  if (statsTimeoutRef.current != null)
+                    window.clearTimeout(statsTimeoutRef.current);
+                  statsTimeoutRef.current = window.setTimeout(
+                    () => setDisplayedStats(pokemon.stats),
+                    270,
+                  );
                 }
               }}
               onAnimationComplete={() => {
@@ -296,7 +317,7 @@ export function PokemonCard() {
                     animation: loading ? "fadeIn 0.2s" : "fadeOut 0.2s",
                   }}
                 >
-                  <Loader loading={loading} />
+                  <Loader />
                 </div>
               )}
             </motion.div>
@@ -309,7 +330,23 @@ export function PokemonCard() {
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mt-3 sm:mt-5 relative z-10 px-2 pb-1 sm:pb-2">
+        <div className="relative sm:absolute sm:bottom-4 sm:left-5 sm:z-20 flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-md bg-[#05050b80] sm:bg-transparent px-1.5 py-1 sm:px-0 sm:py-0 mt-2 sm:mt-0">
+          <div className="explorer-orbitron block text-[8px] sm:text-[10px] text-white/45 sm:text-white/25 tracking-[0.14em] sm:tracking-[0.2em]">
+            {historyTotal === 0
+              ? "History: -"
+              : `History: ${historyPosition} / ${historyTotal}`}
+          </div>
+          <Button
+            onClick={clearHistory}
+            ariaLabel="Reset history"
+            disabled={!canResetHistory || loading}
+            className="px-1.5 sm:px-2 py-1 text-[8px] sm:text-[9px]"
+          >
+            RESET
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mt-2 sm:mt-5 relative z-10 px-2 pb-1 sm:pb-2">
           <Button
             onClick={goPrevious}
             ariaLabel="Load previous pokemon"
@@ -339,11 +376,6 @@ export function PokemonCard() {
         <div className="explorer-orbitron absolute bottom-3 sm:bottom-4 right-3 sm:right-5 hidden sm:flex text-[9px] sm:text-[10px] text-white/30 tracking-[0.18em] sm:tracking-[0.2em] z-20 items-center gap-1.5">
           <span className="explorer-arrow inline-block">↕</span>
           SCROLL
-        </div>
-        <div className="explorer-orbitron absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 sm:left-5 sm:translate-x-0 block text-[9px] sm:text-[10px] text-white/35 sm:text-white/25 tracking-[0.18em] sm:tracking-[0.2em] z-20">
-          {historyTotal === 0
-            ? "History: -"
-            : `History: ${historyPosition} / ${historyTotal}`}
         </div>
       </article>
     </section>

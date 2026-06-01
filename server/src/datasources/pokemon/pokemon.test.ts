@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../lib/redis", () => ({
+  redis: null,
+}));
+
 import { PokemonDataSource } from "./";
 
 describe("PokemonDataSource", () => {

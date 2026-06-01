@@ -21,10 +21,46 @@ A modern, scroll-driven Pokédex web app. Scroll to discover a random Pokémon, 
 
 ```sh
 git clone https://github.com/VRGunnar/poke-scroll-index.git
-cd poke-scroll-dex
+cd poke-scroll-index
 ```
 
-### 2. Install dependencies
+### 2. Configure environment variables
+
+Copy the client environment example and adjust if needed:
+
+```sh
+cp client/.env.example client/.env
+```
+
+The defaults work for local development. Available variables:
+
+| Variable            | Default                         | Description                                        |
+| ------------------- | ------------------------------- | -------------------------------------------------- |
+| `VITE_API_URL`      | `http://localhost:4000/graphql` | Full GraphQL endpoint URL                          |
+| `VITE_API_ORIGIN`   | `http://localhost:4000`         | API origin (used when `VITE_API_URL` is not set)   |
+| `VITE_GRAPHQL_PATH` | `/graphql`                      | GraphQL path (used when `VITE_API_URL` is not set) |
+| `VITE_PORT`         | `5173`                          | Vite dev server port                               |
+
+The server reads optional variables from `/server/.env`. Copy the example:
+
+```sh
+cp server/.env.example server/.env
+```
+
+| Variable                          | Default                                                                                         | Description                                                                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                            | `4000`                                                                                          | Port the GraphQL server listens on                                                                                                |
+| `GRAPHQL_PATH`                    | `/graphql`                                                                                      | Path for the GraphQL endpoint                                                                                                     |
+| `POKEAPI_BASE_URL`                | `https://pokeapi.co/api/v2/`                                                                    | PokeAPI base URL                                                                                                                  |
+| `REDIS_URL`                       | `redis://default:s87QxbBPhGkr0Xo6kSZgWooqN4QL1DTy@letter-satinwood-wax-70446.db.redis.io:10422` | Shared Redis connection URL for caching. This value is intentionally committed for this assignment so reviewers can run it as-is. |
+| `POKEMON_CACHE_TTL_SECONDS`       | `604800` (7 days)                                                                               | TTL in seconds for individual Pokémon responses cached in Redis.                                                                  |
+| `POKEMON_COUNT_CACHE_TTL_SECONDS` | `604800` (7 days)                                                                               | TTL in seconds for the Pokémon count cache entry.                                                                                 |
+| `POKEMON_INDEX_CACHE_TTL_SECONDS` | `604800` (7 days)                                                                               | TTL in seconds for the full Pokémon ID index cached in Redis.                                                                     |
+| `POKEMON_INDEX_LIMIT`             | `2000`                                                                                          | Maximum number of Pokémon fetched when building the random-pick index.                                                            |
+
+For this assignment only, the Redis URL is intentionally public and committed so the cache works without extra setup. In a real project, this would live in a secret manager or untracked environment file.
+
+### 3. Install dependencies
 
 I would advise to open 2 terminals, split view is always easy. One terminal for your client side, one terminal for your server side.
 Terminal 1:
@@ -41,7 +77,7 @@ cd client
 npm install
 ```
 
-### 3. Run the backend server
+### 4. Run the backend server
 
 Terminal 1:
 
@@ -51,7 +87,7 @@ npm run dev
 
 The server will start on [http://localhost:4000](http://localhost:4000) by default.
 
-### 4. Run the frontend client
+### 5. Run the frontend client
 
 Terminal 2:
 
@@ -104,7 +140,7 @@ npm run test
 
 ## CI Workflow
 
-This repository now includes a GitHub Actions workflow at `.github/workflows/pr-ci.yml` that runs on pull requests to `main` (and on pushes to `main`).
+This repository includes a GitHub Actions workflow at `.github/workflows/pr-ci.yml` that runs on pull requests to `master` (and on pushes to `master`).
 
 The workflow:
 
@@ -117,6 +153,7 @@ The workflow:
   - tests
 - Runs server checks on Node 20 and 22:
   - install
+  - lint
   - build
   - tests
 

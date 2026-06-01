@@ -3,9 +3,10 @@ import { handleError } from "../../helpers";
 import { redis } from "../../lib/redis";
 
 const DEFAULT_POKEAPI_BASE_URL = "https://pokeapi.co/api/v2/";
-const DEFAULT_POKEMON_CACHE_TTL = 60 * 60 * 24 * 7; // 7 days
-const DEFAULT_COUNT_CACHE_TTL = 60 * 60 * 24 * 7; // 7 days
-const DEFAULT_INDEX_CACHE_TTL = 60 * 60 * 24 * 7; // 7 days
+const SEVEN_DAYS = 60 * 60 * 24 * 7;
+const DEFAULT_POKEMON_CACHE_TTL = SEVEN_DAYS;
+const DEFAULT_COUNT_CACHE_TTL = SEVEN_DAYS;
+const DEFAULT_INDEX_CACHE_TTL = SEVEN_DAYS;
 const DEFAULT_POKEMON_INDEX_LIMIT = 2000;
 
 const pokemonCacheTtl = Number(

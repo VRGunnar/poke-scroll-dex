@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { PokemonStatsGrid } from "./PokemonStatsGrid";
+import { PokemonStatsGrid } from "./";
 
 describe("PokemonStatsGrid", () => {
   it("renders all standard stat labels", () => {

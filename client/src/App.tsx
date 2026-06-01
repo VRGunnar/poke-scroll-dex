@@ -1,7 +1,7 @@
-import { PokemonCard } from "./components/PokemonCard";
+import { PokemonView } from "./components/PokemonView";
 
 function App() {
-  return <PokemonCard />;
+  return <PokemonView />;
 }
 
 export default App;
