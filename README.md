@@ -2,6 +2,10 @@
 
 A modern, scroll-driven Pokédex web app. Scroll to discover a random Pokémon, view their stats, and enjoy smooth, animated transitions. Built with React, Vite, TypeScript, GraphQL, and a custom Node/Express backend.
 
+## Project log
+
+I kept a little log, tracking my workflow, this can be found in client/public/Pokemon scroll-dex assignment log.pdf. There is also a link to be found within the PDF that links to my JIRA board. You'll require to request access however to be able to access the board.
+
 ## Features
 
 - Scroll or use buttons to explore random Pokémon
