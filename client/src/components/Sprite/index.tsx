@@ -5,7 +5,7 @@ interface PokemonSpriteProps {
   isGif: boolean;
   name: string;
   onClick?: () => void;
-  onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+  onKeyDown?: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
   cryUrl?: string | null;
 }
 
@@ -18,11 +18,11 @@ export function PokemonSprite({
   cryUrl,
 }: PokemonSpriteProps) {
   return (
-    <div
+    <button
+      type="button"
       className={`explorer-image-stage relative z-10 flex items-center justify-center ${cryUrl ? "cursor-pointer" : "cursor-default"}`}
       onClick={onClick}
       onKeyDown={onKeyDown}
-      role="button"
       tabIndex={cryUrl ? 0 : -1}
       aria-label={cryUrl ? `Play ${name} cry` : `${name} cry unavailable`}
     >
@@ -44,6 +44,6 @@ export function PokemonSprite({
           NO IMAGE
         </div>
       )}
-    </div>
+    </button>
   );
 }

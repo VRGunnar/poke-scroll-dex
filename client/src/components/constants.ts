@@ -1,6 +1,6 @@
 export const MAX_POKEMON_ID = 1025;
 export const MIN_POKEMON_ID = 1;
-export const MAX_STAT_VALUE = 255; // Acceptable for base stats
+const MAX_STAT_VALUE = 255; // Acceptable for base stats
 
 export const STAT_ORDER = [
   { key: "hp", label: "HP" },

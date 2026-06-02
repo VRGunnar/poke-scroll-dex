@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 
+function getOffset() {
+  // Responsive vertical offset: 18% of viewport height, min 60, max 160
+  if (typeof window !== "undefined" && window.innerHeight) {
+    return Math.max(60, Math.min(0.18 * window.innerHeight, 160));
+  }
+  return 120;
+}
+
 /**
  * Returns animation variants for card transitions based on direction.
  * @param direction -1 for previous, 1 for next, 0 for random/neutral
  */
 export function useCardTransition(direction: number) {
-  // Responsive vertical offset: 18% of viewport height, min 60, max 160
-  const getOffset = () => {
-    if (typeof window !== "undefined" && window.innerHeight) {
-      return Math.max(60, Math.min(0.18 * window.innerHeight, 160));
-    }
-    return 120;
-  };
-  const [offset, setOffset] = useState(getOffset());
+  const [offset, setOffset] = useState(() => getOffset());
 
   useEffect(() => {
     const handleResize = () => setOffset(getOffset());
