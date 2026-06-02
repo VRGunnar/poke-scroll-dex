@@ -12,7 +12,9 @@ type PokemonBackgroundCanvasProps = {
   accentColor: string;
 };
 
-export function PokemonBackgroundCanvas({ accentColor }: PokemonBackgroundCanvasProps) {
+export function PokemonBackgroundCanvas({
+  accentColor,
+}: PokemonBackgroundCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const accentRef = useRef(accentColor);
 
@@ -86,7 +88,14 @@ export function PokemonBackgroundCanvas({ accentColor }: PokemonBackgroundCanvas
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-0" aria-hidden="true" />;
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 pointer-events-none z-0"
+      aria-hidden="true"
+      tabIndex={-1}
+    />
+  );
 }
 
 function withAlpha(hexColor: string, alpha: number) {

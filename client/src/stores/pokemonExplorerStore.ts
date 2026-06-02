@@ -130,38 +130,43 @@ export const usePokemonExplorerStore = create<PokemonExplorerState>()(
         set({ loading: true, errorText: null, requestSeq: sequence });
 
         try {
-          const result = await apolloClient.query({
-            query: PokemonByIdDocument,
-            variables: { id: clampedId },
-            fetchPolicy: "cache-first",
-          });
+          const nextPokemonRef = (
+            await apolloClient.query({
+              query: PokemonByIdDocument,
+              variables: { id: clampedId },
+              fetchPolicy: "cache-first",
+            })
+          ).data?.pokemon;
 
-          if (get().requestSeq !== sequence) return;
-
-          const nextPokemonRef = result.data?.pokemon;
           if (!nextPokemonRef) {
-            set({ errorText: "Pokemon not found", loading: false });
-            return;
-          }
-
-          set({ pokemonRef: nextPokemonRef });
-
-          if (mode === "history" && nextHistoryIndex != null) {
-            set((previous) => {
+            set((prev) =>
+              prev.requestSeq === sequence
+                ? { errorText: "Pokemon not found", loading: false }
+                : prev,
+            );
+          } else if (mode === "history" && nextHistoryIndex != null) {
+            set((prev) => {
+              if (prev.requestSeq !== sequence) return prev;
               if (
                 nextHistoryIndex < 0 ||
-                nextHistoryIndex >= previous.historyIds.length
+                nextHistoryIndex >= prev.historyIds.length
               ) {
-                return previous;
+                return prev;
               }
-              return { historyIndex: nextHistoryIndex };
+              return {
+                pokemonRef: nextPokemonRef,
+                historyIndex: nextHistoryIndex,
+              };
             });
-            return;
+          } else {
+            set((prev) => {
+              if (prev.requestSeq !== sequence) return prev;
+              return {
+                pokemonRef: nextPokemonRef,
+                ...pushHistory(prev, getPokemonId(nextPokemonRef)),
+              };
+            });
           }
-
-          set((previous) =>
-            pushHistory(previous, getPokemonId(nextPokemonRef)),
-          );
         } catch (error) {
           if (get().requestSeq !== sequence) return;
           set({ errorText: normalizeError(error) });
@@ -207,23 +212,28 @@ export const usePokemonExplorerStore = create<PokemonExplorerState>()(
         set({ loading: true, errorText: null, requestSeq: sequence });
 
         try {
-          const result = await apolloClient.query({
-            query: RandomPokemonDocument,
-            fetchPolicy: "network-only",
-          });
+          const nextPokemonRef = (
+            await apolloClient.query({
+              query: RandomPokemonDocument,
+              fetchPolicy: "network-only",
+            })
+          ).data?.randomPokemon;
 
-          if (get().requestSeq !== sequence) return;
-
-          const nextPokemonRef = result.data?.randomPokemon;
           if (!nextPokemonRef) {
-            set({ errorText: "Pokemon not found", loading: false });
-            return;
+            set((prev) =>
+              prev.requestSeq === sequence
+                ? { errorText: "Pokemon not found", loading: false }
+                : prev,
+            );
+          } else {
+            set((prev) => {
+              if (prev.requestSeq !== sequence) return prev;
+              return {
+                pokemonRef: nextPokemonRef,
+                ...appendHistory(prev, getPokemonId(nextPokemonRef)),
+              };
+            });
           }
-
-          set({ pokemonRef: nextPokemonRef });
-          set((previous) =>
-            appendHistory(previous, getPokemonId(nextPokemonRef)),
-          );
         } catch (error) {
           if (get().requestSeq !== sequence) return;
           set({ errorText: normalizeError(error) });
